@@ -1,0 +1,271 @@
+========================================
+КОМАНДИ ДЛЯ ВИКОНАННЯ ЗАВДАННЯ
+========================================
+
+========================================
+КРОК 1: GIT INITIALIZATION & PUSH
+========================================
+
+# Перейдіть до директорії проекту (якщо ще не там)
+cd C:\Users\sadko\Documents\pipeline
+
+# Ініціалізація Git репозиторію
+git init
+
+# Перевірка статусу
+git status
+
+# Додавання всіх файлів
+git add .
+
+# Створення першого коміту
+git commit -m "Add Jenkins Pipeline for multi-platform builds
+
+- Declarative Jenkins Pipeline with parameterized builds
+- Multi-platform build support (Linux, macOS, Windows)
+- Multi-architecture support (amd64, arm64)
+- Sample Go application with tests
+- Docker multi-stage build
+- Comprehensive documentation"
+
+# Встановлення головної гілки
+git branch -M main
+
+# Підключення віддаленого репозиторію
+git remote add origin https://github.com/Sadko-Vadym/pipeline.git
+
+# Перевірка підключення
+git remote -v
+
+# Push на GitHub
+git push -u origin main
+
+# ВАЖЛИВО: При запиті авторизації:
+# Username: Sadko-Vadym
+# Password: [використовуйте GitHub Personal Access Token]
+
+========================================
+КРОК 2: KUBERNETES & KIND SETUP
+========================================
+
+# Створення Kubernetes кластера з Kind
+kind create cluster --name jenkins
+
+# Додавання Helm репозиторію Jenkins
+helm repo add jenkinsci https://charts.jenkins.io/
+
+# Оновлення Helm репозиторіїв
+helm repo update
+
+# Встановлення Jenkins через Helm
+helm install jenkins jenkinsci/jenkins
+
+# Очікування готовності Jenkins (це може зайняти 2-3 хвилини)
+kubectl wait --for=condition=Ready pod -l app.kubernetes.io/component=jenkins-controller --timeout=300s
+
+========================================
+КРОК 3: ДОСТУП ДО JENKINS
+========================================
+
+# В НОВОМУ терміналі PowerShell запустіть port-forwarding:
+kubectl port-forward svc/jenkins 8080:8080
+
+# В ІНШОМУ терміналі отримайте пароль адміністратора:
+kubectl exec -it svc/jenkins -- cat /var/jenkins_home/secrets/initialAdminPassword
+
+# Скопіюйте пароль і відкрийте у браузері:
+# http://localhost:8080
+
+========================================
+КРОК 4: НАЛАШТУВАННЯ JENKINS (WEB UI)
+========================================
+
+1. Відкрийте: http://localhost:8080
+
+2. Введіть пароль адміністратора (з попереднього кроку)
+
+3. Натисніть "Install suggested plugins" і дочекайтесь завершення
+
+4. Створіть користувача адміністратора або "Skip and continue as admin"
+
+5. Jenkins URL: http://localhost:8080 (залишити як є) → Save and Finish
+
+6. Start using Jenkins
+
+========================================
+КРОК 5: СТВОРЕННЯ PIPELINE JOB
+========================================
+
+У веб-інтерфейсі Jenkins:
+
+1. Натисніть "New Item" (зліва вгорі)
+
+2. Enter an item name: pipeline-build
+
+3. Виберіть тип: Pipeline
+
+4. Натисніть OK
+
+5. У налаштуваннях Job:
+   
+   Pipeline section:
+   - Definition: Pipeline script from SCM
+   - SCM: Git
+   - Repository URL: https://github.com/Sadko-Vadym/pipeline.git
+   - Branch Specifier: */main
+   - Script Path: pipeline/jenkins.groovy
+
+6. Натисніть Save
+
+========================================
+КРОК 6: ЗАПУСК ПЕРШОЇ ЗБІРКИ
+========================================
+
+1. У Job натисніть "Build Now" (зліва)
+
+2. Дочекайтесь завершення першої збірки
+
+3. Після першої збірки з'явиться опція "Build with Parameters"
+
+4. Натисніть "Build with Parameters"
+
+5. Виберіть параметри:
+   
+   ПРИКЛАД 1 - Linux збірка:
+   - OS: linux
+   - ARCH: amd64
+   - VERSION: 1.0.0
+   - RUN_TESTS: checked
+   - CREATE_RELEASE: unchecked
+   
+   ПРИКЛАД 2 - Мульти-платформенна:
+   - OS: all
+   - ARCH: all
+   - VERSION: 1.0.0
+   - RUN_TESTS: checked
+   - CREATE_RELEASE: unchecked
+
+6. Натисніть Build
+
+7. Переглядайте прогрес:
+   - Stage View - візуалізація етапів
+   - Console Output - повний лог
+
+========================================
+ВІДПОВІДЬ НА ЗАВДАННЯ
+========================================
+
+RAW посилання на jenkins.groovy:
+
+https://raw.githubusercontent.com/Sadko-Vadym/pipeline/main/pipeline/jenkins.groovy
+
+Альтернативний спосіб отримання:
+1. Відкрити: https://github.com/Sadko-Vadym/pipeline
+2. Перейти до: pipeline/jenkins.groovy
+3. Натиснути кнопку "Raw"
+4. Скопіювати URL з адресного рядка
+
+========================================
+ПЕРЕВІРКА РОБОТИ (ЛОКАЛЬНО)
+========================================
+
+# Перевірка Go коду
+go test -v ./...
+
+# Тестова збірка
+make build TARGETOS=linux TARGETARCH=amd64 VERSION=1.0.0
+
+# Запуск додатку
+./pipeline-app-linux-amd64
+
+# Очікуваний вивід:
+# Pipeline App
+# Version: 1.0.0
+# OS: linux
+# Architecture: amd64
+# Go Version: go1.21.x
+# Application started successfully!
+
+========================================
+КОРИСНІ КОМАНДИ
+========================================
+
+# Перевірка статусу Jenkins pod
+kubectl get pods -A | grep jenkins
+
+# Логи Jenkins
+kubectl logs -f -l app.kubernetes.io/component=jenkins-controller
+
+# Перезапуск Jenkins
+kubectl rollout restart deployment jenkins
+
+# Зупинка port-forward (Ctrl+C в терміналі де він запущений)
+
+# Видалення кластера (після завершення роботи)
+kind delete cluster --name jenkins
+
+========================================
+TROUBLESHOOTING
+========================================
+
+ПРОБЛЕМА: git push не працює
+РІШЕННЯ: Використовуйте Personal Access Token:
+1. GitHub.com → Settings → Developer settings
+2. Personal access tokens → Tokens (classic)
+3. Generate new token (classic)
+4. Select scopes: repo (all), workflow
+5. Generate token
+6. Скопіюйте token
+7. При git push використовуйте token замість пароля
+
+ПРОБЛЕМА: Jenkins pod не запускається
+РІШЕННЯ:
+kubectl describe pod -l app.kubernetes.io/component=jenkins-controller
+kubectl logs -l app.kubernetes.io/component=jenkins-controller
+
+ПРОБЛЕМА: Port-forward втратив з'єднання
+РІШЕННЯ:
+kubectl port-forward svc/jenkins 8080:8080
+
+ПРОБЛЕМА: Pipeline падає на збірці
+РІШЕННЯ: Перевірте локально:
+cd C:\Users\sadko\Documents\pipeline
+go test ./...
+make build
+
+========================================
+СТРУКТУРА ФАЙЛІВ
+========================================
+
+pipeline/
+├── pipeline/
+│   └── jenkins.groovy          ← ОСНОВНИЙ ФАЙЛ (відповідь)
+├── main.go                     ← Приклад Go додатку
+├── main_test.go                ← Тести
+├── go.mod                      ← Go модуль
+├── Makefile                    ← Система збірки
+├── Dockerfile                  ← Docker конфігурація
+├── .gitignore                  ← Git ignore
+├── README.md                   ← Головна документація
+├── QUICK_START.md              ← Швидкий старт
+├── JENKINS_SETUP.md            ← Налаштування Jenkins
+├── EXAMPLES.md                 ← Приклади
+├── GIT_SETUP.md                ← Git інструкції
+└── COMMANDS.txt                ← Цей файл
+
+========================================
+ПОСИЛАННЯ
+========================================
+
+Репозиторій: https://github.com/Sadko-Vadym/pipeline
+Clone URL: https://github.com/Sadko-Vadym/pipeline.git
+RAW Pipeline: https://raw.githubusercontent.com/Sadko-Vadym/pipeline/main/pipeline/jenkins.groovy
+
+Jenkins Docs: https://www.jenkins.io/doc/book/pipeline/
+Kind Docs: https://kind.sigs.k8s.io/
+Приклад з завдання: https://github.com/den-vasyliev/kbot
+
+========================================
+ГОТОВО!
+========================================
+
